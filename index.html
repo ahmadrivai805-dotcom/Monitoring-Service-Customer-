@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Monitoring Service Customer</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --bg:#061329;
+      --panel:#0a1d38;
+      --line:#1b3b64;
+      --text:#edf5ff;
+      --muted:#9db3d2;
+      --blue:#2588ff;
+      --green:#24d58b;
+      --yellow:#ffc338;
+      --red:#ff466d;
+    --purple:#b58cff;
+    }
+
+    * { box-sizing:border-box; }
+
+    body {
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family:Inter,Arial,sans-serif;
+      font-size:13px;
+    }
+
+    .app {
+      display:grid;
+      grid-template-columns:220px minmax(0,1fr);
+      min-height:100vh;
+    }
+
+    .sidebar {
+      background:#07172d;
+      border-right:1px solid var(--line);
+      padding:18px 12px;
+    }
+
+    .brand {
+      display:flex;
+      gap:10px;
+      align-items:center;
+      padding-bottom:20px;
+      border-bottom:1px solid var(--line);
+      margin-bottom:22px;
+    }
+
+    .brand-icon {
+      background:#19bf79;
+      padding:12px;
+      border-radius:8px;
+      font-size:23px;
+    }
+
+    .brand h1 {
+      font-size:15px;
+      line-height:1.4;
+      margin:0;
+    }
+
+    .brand small {
+      color:var(--muted);
+      font-size:10px;
+    }
+
+    .filter-title {
+      font-size:16px;
+      margin-bottom:15px;
+    }
+
+    .field { margin-bottom:18px; }
+
+    .field label {
+      display:block;
+      margin-bottom:8px;
+      color:#dceaff;
+      font-weight:600;
+    }
+
+    select,input {
+      width:100%;
+      padding:11px;
+      border-radius:8px;
+      background:#102541;
+      color:white;
+      border:1px solid #29476e;
+      outline:none;
+      font:inherit;
+    }
+
+    .nav {
+      display:grid;
+      gap:7px;
+      margin-top:25px;
+    }
+
+    .nav a {
+      padding:12px 10px;
+      color:#dceaff;
+      text-decoration:none;
+      border-radius:8px;
+    }
+
+    .nav a:hover,.nav a.active {
+      background:var(--blue);
+      color:white;
+    }
+
+    .tagline {
+      margin-top:40px;
+      padding-top:20px;
+      border-top:1px solid var(--line);
+      color:#b9cde8;
+      line-height:1.7;
+    }
+
+    main { min-width:0; }
+
+    .topbar {
+      padding:22px;
+      border-bottom:1px solid var(--line);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:15px;
+    }
+
+    .topbar h2 {
+      font-size:23px;
+      margin:0 0 8px;
+    }
+
+    .topbar p {
+      margin:0;
+      color:var(--muted);
+    }
+
+    .period {
+      padding:13px 17px;
+      border:1px solid var(--line);
+      border-radius:10px;
+      background:#091a32;
+    }
+
+    .period b {
+      display:block;
+      margin-top:6px;
+    }
+
+    .content {
+      padding:16px;
+      display:grid;
+      gap:16px;
+    }
+
+    .kpis {
+      display:grid;
+      grid-template-columns:repeat(5,minmax(0,1fr));
+      gap:13px;
+    }
+
+    .kpi {
+      padding:16px;
+      min-height:115px;
+      border:1px solid var(--line);
+      border-radius:12px;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      background:linear-gradient(135deg,#102747,#08182e);
+    }
+
+    .kpi-icon {
+      width:45px;
+      height:45px;
+      border-radius:50%;
+      display:grid;
+      place-items:center;
+      font-size:23px;
+      font-weight:bold;
+      color:white;
+      flex-shrink:0;
+    }
+
+    .kpi-label { color:#d2e4ff; }
+
+    .kpi-number {
+      font-size:27px;
+      font-weight:800;
+      margin:7px 0;
+    }
+
+    .kpi-sub {
+      color:var(--muted);
+      font-size:11px;
+    }
+
+    .blue .kpi-icon { background:#167cf5; }
+    .green .kpi-icon { background:var(--green); color:#063c2a; }
+    .yellow .kpi-icon { background:var(--yellow); color:#453000; }
+    .red .kpi-icon { background:var(--red); }
+
+    .blue { border-color:#174e90; }
+    .green { border-color:#087f60; }
+    .yellow { border-color:#7e5b13; }
+    .red { border-color:#77233e; }
+
+    .dashboard-grid {
+      display:grid;
+      grid-template-columns:minmax(0,1.7fr) minmax(270px,.75fr);
+      gap:14px;
+    }
+
+    .left-stack,.right-stack {
+      display:grid;
+      gap:14px;
+      align-content:start;
+      min-width:0;
+    }
+
+    .panel {
+      background:linear-gradient(145deg,#0a1f3b,#061429);
+      border:1px solid var(--line);
+      border-radius:12px;
+      overflow:hidden;
+      min-width:0;
+    }
+
+    .panel-head {
+      padding:14px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      border-bottom:1px solid var(--line);
+    }
+
+    .panel-head h3 {
+      font-size:14px;
+      margin:0;
+    }
+
+    .panel-body { padding:13px; }
+
+    .controls {
+      display:flex;
+      flex-wrap:wrap;
+      gap:5px;
+    }
+
+    .btn {
+      padding:8px 10px;
+      background:#102541;
+      color:white;
+      border:1px solid #29476e;
+      border-radius:7px;
+      cursor:pointer;
+      font:inherit;
+    }
+
+    .btn.active,.btn:hover {
+      background:var(--blue);
+    }
+
+    #map {
+      width:100%;
+      height:390px;
+      background:#092044;
+    }
+
+    .map-legend {
+      display:flex;
+      flex-wrap:wrap;
+      gap:15px;
+      padding:13px;
+      border-top:1px solid var(--line);
+    }
+
+    .dot {
+      display:inline-block;
+      width:10px;
+      height:10px;
+      border-radius:50%;
+      margin-right:6px;
+    }
+
+    .charts-row {
+      display:grid;
+      grid-template-columns:minmax(0,1.2fr) minmax(220px,.9fr);
+      gap:14px;
+    }
+
+    .chartbox {
+      height:240px;
+      position:relative;
+    }
+
+    .table-wrap {
+      max-height:350px;
+      overflow:auto;
+    }
+
+    table {
+      width:100%;
+      border-collapse:collapse;
+    }
+
+    th,td {
+      padding:11px 9px;
+      text-align:left;
+      border-bottom:1px solid var(--line);
+      white-space:nowrap;
+    }
+
+    th {
+      background:#102541;
+      color:#c9dcf5;
+      font-size:11px;
+      position:sticky;
+      top:0;
+    }
+
+    td { font-size:12px; }
+
+    .bar {
+      display:inline-block;
+      height:10px;
+      min-width:8px;
+      border-radius:4px;
+      margin-right:5px;
+    }
+
+    .status-list {
+      display:grid;
+      gap:13px;
+      margin-top:12px;
+    }
+
+    .status-item {
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+
+    .status-item .info { flex:1; }
+    .status-item strong { display:block; margin-top:4px; }
+
+    .rank {
+      display:grid;
+      grid-template-columns:24px 1fr auto;
+      align-items:center;
+      gap:8px;
+      padding:11px 0;
+      border-bottom:1px solid var(--line);
+    }
+
+    .rankbar {
+      height:8px;
+      background:#19375e;
+      margin-top:6px;
+      border-radius:5px;
+      overflow:hidden;
+    }
+
+    .rankbar span {
+      display:block;
+      height:100%;
+      background:var(--blue);
+    }
+
+    .footer {
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      padding:13px 18px;
+      border-top:1px solid var(--line);
+      color:var(--muted);
+      font-size:10px;
+    }
+
+    .loading {
+      padding:30px;
+      text-align:center;
+      color:var(--muted);
+    }
+
+    .error {
+      color:#ff8da5;
+      padding:20px;
+      display:none;
+    }
+
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background:#081a33;
+      color:white;
+    }
+
+    @media(max-width:1100px) {
+      .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .dashboard-grid { grid-template-columns:1fr; }
+      .right-stack { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+
+    @media(max-width:700px) {
+      .app { grid-template-columns:1fr; }
+      .topbar { flex-direction:column; align-items:flex-start; }
+      .charts-row,.right-stack { grid-template-columns:1fr; }
+      .kpis { gap:8px; }
+      .kpi { padding:10px; gap:7px; }
+      .kpi-icon { width:34px; height:34px; font-size:18px; }
+      .kpi-number { font-size:20px; }
+      #map { height:310px; }
+      .topbar h2 { font-size:19px; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">▦</div>
+      <div>
+        <h1>Dashboard<br>Monitoring Service</h1>
+        <small>Data Real-Time • Interaktif</small>
+      </div>
+    </div>
+
+    <h2 class="filter-title">FILTER</h2>
+
+    <div class="field">
+      <label>▦ Bulan</label>
+      <select id="monthFilter">
+        <option value="">Semua Bulan</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>📍 Lokasi</label>
+      <select id="locationFilter">
+        <option value="">Semua Lokasi</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>⚙ Status Service</label>
+      <select id="statusFilter">
+        <option value="">Semua Status</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>⌕ Cari Customer</label>
+      <input id="searchInput" placeholder="Ketik nama customer...">
+    </div>
+
+    <nav class="nav">
+      <a href="#dashboard" class="active">⌂ Dashboard</a>
+      <a href="#customerTable">♙ Data Customer</a>
+      <a href="#statusPanel">⚒ Data Service</a>
+      <a href="#mapPanel">◈ Peta Lokasi</a>
+      <a href="#trendPanel">▤ Laporan</a>
+    </nav>
+
+    <div class="tagline">
+      ▥<br>
+      <b>Bersama Memberikan Layanan Terbaik</b><br>
+      <small>Google Apps Script</small>
+    </div>
+  </aside>
+
+  <main id="dashboard">
+
+    <header class="topbar">
+      <div>
+        <h2>Dashboard Monitoring Service Customer</h2>
+        <p>Data Real-Time | Interaktif | Google Apps Script</p>
+      </div>
+      <div class="period">
+        Periode Aktif
+        <b id="periodLabel">Semua Periode</b>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <div id="loading" class="loading">
+        Memuat data dari Google Sheets...
+      </div>
+
+      <div id="error" class="error"></div>
+
+      <section class="kpis" id="kpis" style="display:none">
+
+        <article class="kpi blue">
+          <div class="kpi-icon">♟</div>
+          <div>
+            <div class="kpi-label">Total Customer Service</div>
+            <div class="kpi-number" id="totalKpi">0</div>
+            <div class="kpi-sub">Sesuai filter aktif</div>
+          </div>
+        </article>
+
+        <article class="kpi green">
+          <div class="kpi-icon">✓</div>
+          <div>
+            <div class="kpi-label">Service Selesai</div>
+            <div class="kpi-number" id="doneKpi">0</div>
+            <div class="kpi-sub" id="donePct">0%</div>
+          </div>
+        </article>
+
+        <article class="kpi yellow">
+          <div class="kpi-icon">◷</div>
+          <div>
+            <div class="kpi-label">Dalam Proses</div>
+            <div class="kpi-number" id="processKpi">0</div>
+            <div class="kpi-sub" id="processPct">0%</div>
+          </div>
+        </article>
+
+        <article class="kpi red">
+          <div class="kpi-icon">×</div>
+          <div>
+            <div class="kpi-label">Pending / Follow Up</div>
+            <div class="kpi-number" id="pendingKpi">0</div>
+            <div class="kpi-sub" id="pendingPct">0%</div>
+          </div>
+        </article>
+  <article class="kpi" style="border-color:#67449b">
+   <div class="kpi-icon" style="background:var(--purple)">◎</div>
+   <div>
+    <div class="kpi-label">Non Target</div>
+    <div class="kpi-number" id="nonTargetKpi">0</div>
+    <div class="kpi-sub" id="nonTargetPct">0%</div>
+   </div>
+  </article>
+
+      </section>
+
+      <section class="dashboard-grid" id="dashboardGrid" style="display:none">
+
+        <div class="left-stack">
+
+          <article class="panel" id="mapPanel">
+            <div class="panel-head">
+              <h3>◈ Peta Lokasi Customer</h3>
+              <div class="controls">
+                <button class="btn active" id="showAll">Semua</button>
+                <button class="btn" id="showPoints">Titik</button>
+                <button class="btn" id="showHeat">Heatmap*</button>
+              </div>
+            </div>
+
+            <div id="map"></div>
+
+            <div class="map-legend">
+              <span><i class="dot" style="background:#24d58b"></i>Selesai</span>
+              <span><i class="dot" style="background:#ffc338"></i>Dalam Proses</span>
+              <span><i class="dot" style="background:#ff466d"></i>Pending</span>
+     <span><i class="dot" style="background:#b58cff"></i>Non Target</span>
+            </div>
+          </article>
+
+          <div class="charts-row">
+
+            <article class="panel" id="trendPanel">
+              <div class="panel-head">
+                <h3>▥ Trend Customer per Bulan</h3>
+              </div>
+              <div class="panel-body">
+                <div class="chartbox">
+                  <canvas id="trendChart"></canvas>
+                </div>
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <h3>◔ Customer per Lokasi</h3>
+              </div>
+              <div class="panel-body">
+                <div class="chartbox">
+                  <canvas id="locationChart"></canvas>
+                </div>
+              </div>
+            </article>
+
+          </div>
+
+          <article class="panel" id="customerTable">
+            <div class="panel-head">
+              <h3>▤ Data Customer</h3>
+              <button class="btn" id="exportBtn">Unduh CSV</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Customer</th>
+                    <th>Lokasi</th>
+                    <th>Bulan</th>
+                    <th>Nopol</th>
+                    <th>Status</th>
+                    <th>Kendala & Action</th>
+                  </tr>
+                </thead>
+                <tbody id="customerRows"></tbody>
+              </table>
+            </div>
+          </article>
+
+        </div>
+
+        <div class="right-stack">
+
+          <article class="panel">
+            <div class="panel-head">
+              <h3>♧ Rekapitulasi per Lokasi</h3>
+            </div>
+            <div style="overflow:auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lokasi</th>
+                    <th>Jumlah</th>
+                    <th>Persentase</th>
+                  </tr>
+                </thead>
+                <tbody id="locationRows"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel" id="statusPanel">
+            <div class="panel-head">
+              <h3>▣ Status Service</h3>
+            </div>
+            <div class="panel-body">
+              <div style="height:180px;position:relative">
+                <canvas id="statusChart"></canvas>
+              </div>
+              <div id="statusLegend" class="status-list"></div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <h3>📍 Lokasi Terbanyak</h3>
+            </div>
+            <div class="panel-body" id="ranking"></div>
+          </article>
+
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span>Monitoring Service Customer | Google Apps Script</span>
+      <span id="updatedAt">Menunggu data...</span>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+const MONTHS = [
+  'JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI',
+  'JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER',
+  'TIDAK DIISI'
+];
+
+const COLORS = {
+  'SELESAI':'#24d58b',
+  'DALAM PROSES':'#ffc338',
+  'PENDING / FOLLOW UP':'#ff466d',
+  'NON TARGET':'#b58cff'
+};
+
+const LOCATIONS = {
+  'PALEMBANG':[-2.9761,104.7754],
+  'BANYUASIN':[-2.8833,104.3833],
+  'OKI':[-3.3667,105.3333],
+  'PALI':[-3.2500,103.8500],
+  'TIDAK DIISI':[-2.9,104.8]
+};
+
+let allRows = [];
+let filteredRows = [];
+let map;
+let markersLayer;
+let charts = {};
+let mapMode = 'all';
+
+function fmt(n) {
+  return Number(n || 0).toLocaleString('id-ID');
+}
+
+function pct(n,total) {
+  if (!total) return '0%';
+  return ((n / total) * 100).toLocaleString('id-ID',{
+    minimumFractionDigits:1,
+    maximumFractionDigits:1
+  }) + '%';
+}
+
+function safe(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g,c => ({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  }[c]));
+}
+
+function unique(arr) {
+  return [...new Set(arr.filter(Boolean))];
+}
+
+function fillSelect(id,values,sortFn) {
+  const el = document.getElementById(id);
+  const old = el.value;
+
+  while (el.options.length > 1) el.remove(1);
+
+  values.sort(sortFn || ((a,b) => a.localeCompare(b,'id')));
+
+  values.forEach(v => {
+    const option = document.createElement('option');
+    option.value = v;
+    option.textContent = v;
+    el.appendChild(option);
+  });
+
+  if (values.includes(old)) el.value = old;
+}
+
+function initFilters() {
+  fillSelect(
+    'monthFilter',
+    unique(allRows.map(r => r.bulan)),
+    (a,b) => MONTHS.indexOf(a) - MONTHS.indexOf(b)
+  );
+
+  fillSelect('locationFilter',unique(allRows.map(r => r.lokasi)));
+  fillSelect('statusFilter',unique(allRows.map(r => r.status)));
+
+  ['monthFilter','locationFilter','statusFilter','searchInput']
+    .forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener(
+        id === 'searchInput' ? 'input' : 'change',
+        applyFilters
+      );
+    });
+}
+
+function applyFilters() {
+  const month = document.getElementById('monthFilter').value;
+  const location = document.getElementById('locationFilter').value;
+  const status = document.getElementById('statusFilter').value;
+  const query = document.getElementById('searchInput')
+    .value.trim().toLowerCase();
+
+  filteredRows = allRows.filter(r =>
+    (!month || r.bulan === month) &&
+    (!location || r.lokasi === location) &&
+    (!status || r.status === status) &&
+    (!query || (
+      r.customer + ' ' + r.nopol + ' ' +
+      r.user + ' ' + r.kendaraan
+    ).toLowerCase().includes(query))
+  );
+
+  document.getElementById('periodLabel').textContent =
+    month || 'Semua Periode';
+
+  render();
+}
+
+function countBy(rows,key) {
+  const result = {};
+
+  rows.forEach(r => {
+    const value = r[key] || 'TIDAK DIISI';
+    result[value] = (result[value] || 0) + 1;
+  });
+
+  return result;
+}
+
+function render() {
+  const rows = filteredRows;
+  const total = rows.length;
+
+  const done = rows.filter(r => r.status === 'SELESAI').length;
+  const process = rows.filter(r => r.status === 'DALAM PROSES').length;
+  const pending = rows.filter(r => r.status === 'PENDING / FOLLOW UP').length;
+    const nonTarget = rows.filter(r => r.status === 'NON TARGET').length;
+
+  document.getElementById('totalKpi').textContent = fmt(total);
+  document.getElementById('doneKpi').textContent = fmt(done);
+  document.getElementById('processKpi').textContent = fmt(process);
+  document.getElementById('pendingKpi').textContent = fmt(pending);
+    document.getElementById('nonTargetKpi').textContent = fmt(nonTarget);
+
+  document.getElementById('donePct').textContent =
+    pct(done,total) + ' dari total';
+
+  document.getElementById('processPct').textContent =
+    pct(process,total) + ' dari total';
+
+  document.getElementById('pendingPct').textContent =
+    pct(pending,total) + ' dari total';
+
+  document.getElementById('nonTargetPct').textContent =
+    pct(nonTarget,total) + ' dari total';
+
+  const locations = countBy(rows,'lokasi');
+  const statuses = countBy(rows,'status');
+
+  renderLocationTable(locations,total);
+  renderRanking(locations);
+  renderCustomers(rows);
+  renderCharts(rows,locations,statuses,total);
+  renderMap(rows);
+}
+
+function renderLocationTable(locations,total) {
+  const entries = Object.entries(locations)
+    .sort((a,b) => b[1] - a[1]);
+
+  const colors = [
+    '#24d58b','#ffc338','#2588ff','#ff466d','#9b8cff'
+  ];
+
+  document.getElementById('locationRows').innerHTML =
+    entries.map(([name,n],i) => `
+      <tr>
+        <td>${safe(name)}</td>
+        <td>${fmt(n)}</td>
+        <td>
+          <span class="bar"
+            style="width:${Math.max(8,Math.round(n/(total||1)*60))}px;
+            background:${colors[i % colors.length]}"></span>
+          ${pct(n,total)}
+        </td>
+      </tr>
+    `).join('') +
+    `<tr><td><b>Total</b></td><td><b>${fmt(total)}</b></td><td>100%</td></tr>`;
+}
+
+function renderRanking(locations) {
+  const entries = Object.entries(locations)
+    .sort((a,b) => b[1] - a[1]);
+
+  const max = entries.length ? entries[0][1] : 1;
+
+  document.getElementById('ranking').innerHTML =
+    entries.map(([name,n],i) => `
+      <div class="rank">
+        <span>${i+1}.</span>
+        <div>
+          ${safe(name)}
+          <div class="rankbar">
+            <span style="width:${n/max*100}%"></span>
+          </div>
+        </div>
+        <b>${fmt(n)}</b>
+      </div>
+    `).join('') || 'Tidak ada data.';
+}
+
+function renderCustomers(rows) {
+  document.getElementById('customerRows').innerHTML =
+    rows.slice(0,500).map((r,i) => `
+      <tr>
+        <td>${safe(r.no || i+1)}</td>
+        <td>
+          <b>${safe(r.customer)}</b><br>
+          <small>${safe(r.kendaraan)}</small>
+        </td>
+        <td>${safe(r.lokasi)}</td>
+        <td>${safe(r.bulan)}</td>
+        <td>${safe(r.nopol)}</td>
+        <td style="color:${COLORS[r.status] || '#fff'}">
+          ● ${safe(r.status)}
+        </td>
+        <td>${safe(r.kendala)}</td>
+      </tr>
+    `).join('') ||
+    '<tr><td colspan="7">Tidak ada data sesuai filter.</td></tr>';
+}
+
+function chartDefaults() {
+  return {
+    responsive:true,
+    maintainAspectRatio:false,
+    plugins:{
+      legend:{
+        labels:{
+          color:'#d5e5fb',
+          boxWidth:10,
+          font:{family:'Inter',size:10}
+        }
+      }
+    },
+    scales:{
+      x:{
+        ticks:{color:'#c4d6ee'},
+        grid:{color:'#183557'}
+      },
+      y:{
+        beginAtZero:true,
+        ticks:{color:'#c4d6ee',precision:0},
+        grid:{color:'#183557'}
+      }
+    }
+  };
+}
+
+function destroyChart(id) {
+  if (charts[id]) charts[id].destroy();
+}
+
+function renderCharts(rows,locations,statuses,total) {
+  const monthCounts = countBy(rows,'bulan');
+
+  const monthKeys = MONTHS.filter(m => monthCounts[m])
+    .concat(Object.keys(monthCounts).filter(m => !MONTHS.includes(m)));
+
+  destroyChart('trend');
+
+  charts.trend = new Chart(
+    document.getElementById('trendChart'),
+    {
+      type:'bar',
+      data:{
+        labels:monthKeys.map(m =>
+          m === 'TIDAK DIISI' ? 'Tidak diisi' :
+          m.charAt(0) + m.slice(1).toLowerCase()
+        ),
+        datasets:[{
+          label:'Jumlah Customer',
+          data:monthKeys.map(m => monthCounts[m]),
+          backgroundColor:'#2588ff',
+          borderRadius:4
+        }]
+      },
+      options:{
+        ...chartDefaults(),
+        plugins:{legend:{display:false}}
+      }
+    }
+  );
+
+  const locEntries = Object.entries(locations)
+    .sort((a,b) => b[1] - a[1]);
+
+  destroyChart('location');
+
+  charts.location = new Chart(
+    document.getElementById('locationChart'),
+    {
+      type:'doughnut',
+      data:{
+        labels:locEntries.map(e => e[0]),
+        datasets:[{
+          data:locEntries.map(e => e[1]),
+          backgroundColor:[
+            '#24d58b','#ffc338','#2588ff',
+            '#ff466d','#9b8cff','#8ca0bc'
+          ],
+          borderColor:'#091b35',
+          borderWidth:2
+        }]
+      },
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        plugins:{
+          legend:{
+            position:'bottom',
+            labels:{color:'#d5e5fb',boxWidth:9}
+          }
+        }
+      }
+    }
+  );
+
+  const keys = [
+    'SELESAI',
+    'DALAM PROSES',
+    'PENDING / FOLLOW UP',
+    'NON TARGET'
+  ];
+
+  destroyChart('status');
+
+  charts.status = new Chart(
+    document.getElementById('statusChart'),
+    {
+      type:'doughnut',
+      data:{
+        labels:keys,
+        datasets:[{
+          data:keys.map(s => statuses[s] || 0),
+          backgroundColor:keys.map(s => COLORS[s]),
+          borderWidth:0
+        }]
+      },
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        cutout:'68%',
+        plugins:{legend:{display:false}}
+      }
+    }
+  );
+
+  document.getElementById('statusLegend').innerHTML =
+    keys.map(s => `
+      <div class="status-item">
+        <i class="dot" style="background:${COLORS[s]}"></i>
+        <div class="info">
+          ${s === 'PENDING / FOLLOW UP' ? 'Pending / Follow Up' : s}
+          <strong>${fmt(statuses[s] || 0)} (${pct(statuses[s] || 0,total)})</strong>
+        </div>
+      </div>
+    `).join('');
+}
+
+function initMap() {
+  map = L.map('map').setView([-2.4,111.2],4);
+
+  L.tileLayer(
+    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {
+      maxZoom:18,
+      attribution:'&copy; OpenStreetMap'
+    }
+  ).addTo(map);
+
+  L.control.zoom({position:'bottomleft'}).addTo(map);
+
+  markersLayer = L.layerGroup().addTo(map);
+
+  document.getElementById('showAll').onclick = () => {
+    mapMode = 'all';
+    setMapButtons();
+    renderMap(filteredRows);
+  };
+
+  document.getElementById('showPoints').onclick = () => {
+    mapMode = 'points';
+    setMapButtons();
+    renderMap(filteredRows);
+  };
+
+  document.getElementById('showHeat').onclick = () => {
+    mapMode = 'heat';
+    setMapButtons();
+    renderMap(filteredRows);
+  };
+}
+
+function setMapButtons() {
+  [
+    ['showAll','all'],
+    ['showPoints','points'],
+    ['showHeat','heat']
+  ].forEach(([id,mode]) => {
+    document.getElementById(id).classList.toggle(
+      'active',
+      mapMode === mode
+    );
+  });
+}
+
+function renderMap(rows) {
+  if (!map || !markersLayer) return;
+
+  markersLayer.clearLayers();
+
+  const counts = {};
+
+  rows.forEach(r => {
+    const location = r.lokasi;
+
+    if (!LOCATIONS[location]) return;
+
+    const key = location + '|' + r.status;
+
+    if (!counts[key]) {
+      counts[key] = {
+        location:location,
+        status:r.status,
+        count:0,
+        customers:[]
+      };
+    }
+
+    counts[key].count++;
+    counts[key].customers.push(r.customer);
+  });
+
+  Object.values(counts).forEach(g => {
+    const coords = LOCATIONS[g.location];
+    const color = COLORS[g.status] || '#2588ff';
+
+    const radius = mapMode === 'heat'
+      ? Math.min(26,7 + g.count * 1.5)
+      : 7;
+
+    L.circleMarker(coords,{
+      radius:radius,
+      color:color,
+      weight:2,
+      fillColor:color,
+      fillOpacity:mapMode === 'heat' ? 0.28 : 0.85
+    })
+    .bindPopup(
+      '<b>' + safe(g.location) + '</b><br>' +
+      safe(g.status) + ': ' + g.count + ' customer<br>' +
+      '<small>' +
+      safe(g.customers.slice(0,5).join(', ')) +
+      (g.customers.length > 5 ? ' dan lainnya' : '') +
+      '</small>'
+    )
+    .addTo(markersLayer);
+  });
+
+  if (mapMode === 'all' && rows.length) {
+    const points = Object.keys(LOCATIONS)
+      .filter(k => rows.some(r => r.lokasi === k))
+      .map(k => LOCATIONS[k]);
+
+    if (points.length) {
+      map.fitBounds(points,{
+        padding:[25,25],
+        maxZoom:6
+      });
+    }
+  }
+}
+
+function exportCsv() {
+  const headers = [
+    'No','Customer','Kendaraan','Nopol',
+    'Nama User','Telepon','Lokasi','Bulan',
+    'Kendala & Action','Status'
+  ];
+
+  const data = filteredRows.map(r => [
+    r.no,r.customer,r.kendaraan,r.nopol,
+    r.user,r.telepon,r.lokasi,r.bulan,
+    r.kendala,r.status
+  ]);
+
+  const csv = [headers,...data]
+    .map(row => row.map(v =>
+      '"' + String(v || '').replace(/"/g,'""') + '"'
+    ).join(','))
+    .join('\r\n');
+
+  const blob = new Blob(
+    ['\ufeff' + csv],
+    {type:'text/csv;charset=utf-8;'}
+  );
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+
+  a.href = url;
+  a.download = 'data-monitoring-service.csv';
+  a.click();
+
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('exportBtn')
+  .addEventListener('click',exportCsv);
+
+function loadData() {
+  google.script.run
+    .withSuccessHandler(data => {
+      allRows = data.rows || [];
+
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('kpis').style.display = 'grid';
+      document.getElementById('dashboardGrid').style.display = 'grid';
+
+      document.getElementById('updatedAt').textContent =
+        'Terakhir diperbarui: ' +
+        new Date(data.updatedAt).toLocaleString('id-ID');
+
+      initFilters();
+      initMap();
+      applyFilters();
+    })
+    .withFailureHandler(err => {
+      document.getElementById('loading').style.display = 'none';
+
+      const error = document.getElementById('error');
+      error.style.display = 'block';
+      error.textContent =
+        'Gagal memuat data: ' +
+        (err && err.message ? err.message : err) +
+        '. Periksa nama tab dan script Code.gs.';
+    })
+    .getDashboardData();
+}
+
+loadData();
+</script>
+</body>
+</html>
+
+/**
+ * DASHBOARD MONITORING SERVICE CUSTOMER
+ * Sumber data: Google Sheets, tab "DATA ALL"
+ * Kolom yang dipakai:
+ * A NO | B CUSTOMER | C TYPE KENDARAAN | D NOPOL | E NAMA USER
+ * F NO. TELEFON | G LOKASI | H BULAN | I KENDALA & ACTION | K STATUS SERVICE
+ */
+
+const CONFIG = {
+  SHEET_NAME: 'DATA ALL',
+  HEADER_ROW: 1
+};
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('Dashboard Monitoring Service Customer')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function getDashboardData() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(CONFIG.SHEET_NAME);
+  if (!sh) {
+    throw new Error('Tab "' + CONFIG.SHEET_NAME + '" tidak ditemukan. Pastikan nama tab sama persis.');
+  }
+
+  const lastRow = sh.getLastRow();
+  if (lastRow <= CONFIG.HEADER_ROW) {
+    return { rows: [], updatedAt: new Date().toISOString(), source: CONFIG.SHEET_NAME };
+  }
+
+  // Membaca kolom A sampai K; kolom J boleh kosong.
+  const values = sh.getRange(CONFIG.HEADER_ROW + 1, 1, lastRow - CONFIG.HEADER_ROW, 11).getDisplayValues();
+  const rows = values.map((r, i) => ({
+    no: clean(r[0]) || String(i + 1),
+    customer: clean(r[1]),
+    kendaraan: clean(r[2]),
+    nopol: clean(r[3]),
+    user: clean(r[4]),
+    telepon: clean(r[5]),
+    lokasi: normalizeLocation(r[6]),
+    bulan: normalizeMonth(r[7]),
+    kendala: clean(r[8]),
+    statusAsli: clean(r[10]),
+    status: classifyStatus(r[10], r[8])
+  })).filter(r => r.customer || r.nopol || r.lokasi);
+
+  return {
+    rows: rows,
+    updatedAt: new Date().toISOString(),
+    source: CONFIG.SHEET_NAME
+  };
+}
+
+function clean(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+}
+
+function normalizeLocation(v) {
+  const s = clean(v).toUpperCase();
+  if (!s) return 'TIDAK DIISI';
+  if (s.includes('PALEMBANG')) return 'PALEMBANG';
+  if (s.includes('BANYUASIN')) return 'BANYUASIN';
+  if (s === 'OKI' || s.includes('OGAN KOMERING ILIR')) return 'OKI';
+  if (s === 'PALI' || s.includes('PENUKAL')) return 'PALI';
+  return s;
+}
+
+function normalizeMonth(v) {
+  const s = clean(v).toUpperCase();
+  if (!s) return 'TIDAK DIISI';
+  const aliases = {
+    JAN: 'JANUARI', FEB: 'FEBRUARI', MAR: 'MARET', APR: 'APRIL',
+    MEI: 'MEI', JUN: 'JUNI', JUL: 'JULI', AGU: 'AGUSTUS',
+    SEP: 'SEPTEMBER', OKT: 'OKTOBER', NOV: 'NOVEMBER', DES: 'DESEMBER'
+  };
+  return aliases[s] || s;
+}
+
+function classifyStatus(status, kendala) {
+  const s = clean(status).toUpperCase().replace(/[–—]/g, '-');
+  const k = clean(kendala).toUpperCase();
+  // Kenali NON TARGET lebih dahulu agar tidak masuk kategori pending.
+  if (s.includes('NON TARGET') || s.includes('NON-TARGET') || s.includes('NONTARGET')) return 'NON TARGET';
+  if (s.includes('DONE') || s.includes('SELESAI') || s.includes('SUDAH SERVICE')) return 'SELESAI';
+  if (s.includes('PROSES') || s.includes('DALAM PROSES')) return 'DALAM PROSES';
+  if (s.includes('BELUM') || s.includes('PENDING') || s.includes('FOLLOW')) return 'PENDING / FOLLOW UP';
+  if (!s && k) return 'PENDING / FOLLOW UP';
+  return 'PENDING / FOLLOW UP';
+}
